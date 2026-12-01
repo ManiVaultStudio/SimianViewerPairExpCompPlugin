@@ -1,106 +1,65 @@
 #pragma once
 
-#include <ViewPlugin.h>
-#include "Dataset.h"
 #include "SimianViewerPairExpCompOptionsAction.h"
 #include "SimianViewerPairExpCompWidget.h"
-#include "widgets/DropWidget.h"
-#include <QBoxLayout>
-#include <QLabel>
-#include <QStackedWidget>
-#include <QList>
 
-using namespace mv::plugin;
-using namespace mv::util;
+#include <ViewPlugin.h>
 
-class Points;
-//class SimianViewerPairExpCompWidget;
-//class SimianViewerPairExpCompOptionsAction;
+#include <QVariantMap>
 
-// =============================================================================
-// View
-// =============================================================================
+#include <string>
+
+namespace mv
+{
+	class CoreInterface;
+}
 
 /**
- * SimianViewerPairExpComp Plugin
+ * Displays pairwise differential-expression statistics for two species.
+ * The embedded chart reports cluster selections back to the corresponding
+ * parent point dataset.
  */
-class SimianViewerPairExpCompPlugin : public ViewPlugin
+class SimianViewerPairExpCompPlugin : public mv::plugin::ViewPlugin
 {
 	Q_OBJECT
 
 public:
-	SimianViewerPairExpCompPlugin(const PluginFactory* factory);
-	~SimianViewerPairExpCompPlugin(void) override;
+	SimianViewerPairExpCompPlugin(const mv::plugin::PluginFactory* factory);
+	~SimianViewerPairExpCompPlugin() override = default;
 
 	void init() override;
 
-	void onDataEvent(mv::DatasetEvent* dataEvent);
-
 	mv::CoreInterface* getCore() { return _core; }
+	SimianViewerPairExpCompWidget& getBarChartWidget() { return _viewer; }
+	SimianViewerPairExpCompOptionsAction& getSimianViewerPairExpCompOptionsAction() { return _optionsAction; }
 
-	SimianViewerPairExpCompWidget& getBarChartWidget() { return _SimianViewerPairExpComp_viewer; }
-	SimianViewerPairExpCompOptionsAction& getSimianViewerPairExpCompOptionsAction() { return _SimianViewerPairExpCompOptionsAction; }
-
-public: // Serialization
-
-	/**
-	 * Load widget action from variant map
-	 * @param Variant map representation of the widget action
-	 */
+	/** Load the plugin state from its serialized representation. */
 	void fromVariantMap(const QVariantMap& variantMap) override;
 
-	/**
-	 * Save widget action to variant map
-	 * @return Variant map representation of the widget action
-	 */
+	/** Return the serialized plugin state. */
 	QVariantMap toVariantMap() const override;
 
-protected slots:
-
-
 private:
+	void publishSelectionSpecies1(std::string clusterName);
+	void publishSelectionSpecies2(std::string clusterName);
+	void clusterSelection(std::string clusterName);
 
-	void publishSelectionSpecies1(std::string selectedIDs);
-	void publishSelectionSpecies2(std::string selectedIDs);
-	void clusterSelection(std::string selectedIDs);
-
-	SimianViewerPairExpCompWidget _SimianViewerPairExpComp_viewer;
-	SimianViewerPairExpCompOptionsAction _SimianViewerPairExpCompOptionsAction;
-	/** SimianViewerPairExpComp widget displaying cluster data */
-
-	mv::EventListener     _eventListener;
+	SimianViewerPairExpCompWidget _viewer;
+	SimianViewerPairExpCompOptionsAction _optionsAction;
 };
 
-// =============================================================================
-// Factory
-// =============================================================================
-
-class SimianViewerPairExpCompPluginFactory : public ViewPluginFactory
+/** Factory for the pairwise differential-expression view. */
+class SimianViewerPairExpCompPluginFactory : public mv::plugin::ViewPluginFactory
 {
 	Q_INTERFACES(mv::plugin::ViewPluginFactory mv::plugin::PluginFactory)
-		Q_OBJECT
-		Q_PLUGIN_METADATA(IID   "nl.tudelft.SimianViewerPairExpCompPlugin"
-			FILE  "SimianViewerPairExpCompPlugin.json")
+	Q_OBJECT
+	Q_PLUGIN_METADATA(IID "nl.tudelft.SimianViewerPairExpCompPlugin" FILE "SimianViewerPairExpCompPlugin.json")
 
 public:
-	SimianViewerPairExpCompPluginFactory(void);
-	~SimianViewerPairExpCompPluginFactory(void) override {}
+	SimianViewerPairExpCompPluginFactory();
+	~SimianViewerPairExpCompPluginFactory() override = default;
 
-	ViewPlugin* produce() override;
-
+	mv::plugin::ViewPlugin* produce() override;
 	mv::DataTypes supportedDataTypes() const override;
-
-	/**
-	 * Get plugin trigger actions given \p datasets
-	 * @param datasets Vector of input datasets
-	 * @return Vector of plugin trigger actions
-	 */
-	PluginTriggerActions getPluginTriggerActions(const mv::Datasets& datasets) const override;
-	//public: // Help
-	//
-	///**
-	// * Get whether the plugin has help information or not
-	// * @return Boolean determining whether the plugin has help information or not
-	// */
-	//	bool hasHelp() override;
+	mv::gui::PluginTriggerActions getPluginTriggerActions(const mv::Datasets& datasets) const override;
 };

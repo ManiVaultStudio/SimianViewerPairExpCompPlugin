@@ -1,57 +1,54 @@
 #pragma once
 
-//#include "SelectionListener.h"
-#include "PointData/PointData.h"
-#include "widgets/WebWidget.h"
-#include <QMouseEvent>
-#include <QComboBox>
+#include <widgets/WebWidget.h>
+
 #include <QList>
-#include <QVariant>
+#include <QString>
 
-class QWebEngineView;
-class QWebEnginePage;
-class QWebChannel;
-
+#include <string>
 
 class SimianViewerPairExpCompWidget;
 
+/** Exposes the chart's Qt signals and slots to its embedded JavaScript page. */
 class SimianViewerPairExpCompCommunicationObject : public mv::gui::WebCommunicationObject
 {
 	Q_OBJECT
+
 public:
-	SimianViewerPairExpCompCommunicationObject(SimianViewerPairExpCompWidget* parent);
+	explicit SimianViewerPairExpCompCommunicationObject(SimianViewerPairExpCompWidget* parent);
 
 signals:
 	void qt_setData(QString data);
 	void qt_setSelectedCrossspeciescluster(QString data);
 	void qt_addAvailableData(QString name);
 	void qt_updateSelectionColor(QString data);
-	//void qt_setBarhighlight(QString clusterName);
-
 
 public slots:
 	void js_passSelectionSpecies1ToQt(QString data);
 	void js_passSelectionSpecies2ToQt(QString data);
 	void js_crossspeciesclusterSelection(QString data);
+
 private:
 	SimianViewerPairExpCompWidget* _parent;
 };
 
+/** Hosts the chart page and queues messages until its WebChannel is ready. */
 class SimianViewerPairExpCompWidget : public mv::gui::WebWidget
 {
 	Q_OBJECT
+
 public:
 	SimianViewerPairExpCompWidget();
-	~SimianViewerPairExpCompWidget() override;
+	~SimianViewerPairExpCompWidget() override = default;
 
 	void addDataOption(const QString option);
 	void setData(std::string visDataContent);
 	void setSelectedCrossspeciescluster(QString visDataContent);
 	void updateSelectionColor(QString visColorContent);
-	//void setBarhighlight(QString clusterName);
-
-protected:
-
+	// These are ordinary C++ entry points called by the communication object.
+	void js_passSelectionSpecies1ToQt(std::string selectedIDs);
+	void js_passSelectionSpecies2ToQt(std::string selectedIDs);
+	void js_crossspeciesclusterSelection(std::string selectedIDs);
 
 signals:
 	void widgetInitialized();
@@ -59,22 +56,11 @@ signals:
 	void passSelectionSpecies2ToQt(std::string selectedIDs);
 	void crossspeciesclusterSelection(std::string selectedIDs);
 
-
-public:
-
-	void js_passSelectionSpecies1ToQt(std::string selectedIDs);
-	void js_passSelectionSpecies2ToQt(std::string selectedIDs);
-	void js_crossspeciesclusterSelection(std::string selectedIDs);
-
 private slots:
 	void initWebPage() override;
 
 private:
-	SimianViewerPairExpCompCommunicationObject* _communicationObject;
-
-
-	/** Whether the web view has loaded and web-functions are ready to be called. */
-	bool loaded;
-	/** Temporary storage for added data options until webview is loaded */
-	QList<QString> dataOptionBuffer;
+	SimianViewerPairExpCompCommunicationObject* _communicationObject = nullptr;
+	bool _loaded = false;
+	QList<QString> _dataOptionBuffer;
 };

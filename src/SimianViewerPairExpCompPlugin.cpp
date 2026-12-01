@@ -1,258 +1,148 @@
 #include "SimianViewerPairExpCompPlugin.h"
 
-#include "PointData/PointData.h"
-#include "event/Event.h"
-#include "ColorData/ColorData.h"
-
+#include <ClusterData/ClusterData.h>
+#include <PointData/PointData.h>
 #include <actions/PluginTriggerAction.h>
 
-#include <QtCore>
-#include <QtDebug>
-#include <QWebEngineView>
-#include<ios>
-#include <iostream>
-#include <fstream>
-#include <string>
-#include <vector>
-#include <sstream>
+#include <QHBoxLayout>
+#include <QVBoxLayout>
+#include <QWidget>
 
-Q_PLUGIN_METADATA(IID "nl.tudelft.SimianViewerPairExpCompPlugin")
+#include <cstdint>
+#include <vector>
 
 using namespace mv;
 
-// =============================================================================
-// View
-// =============================================================================
+Q_PLUGIN_METADATA(IID "nl.tudelft.SimianViewerPairExpCompPlugin")
 
-SimianViewerPairExpCompPlugin::SimianViewerPairExpCompPlugin(const PluginFactory* factory) :
-	ViewPlugin(factory),
-	_SimianViewerPairExpComp_viewer(),
-	_SimianViewerPairExpCompOptionsAction(*this)
+SimianViewerPairExpCompPlugin::SimianViewerPairExpCompPlugin(const plugin::PluginFactory* factory) :
+	plugin::ViewPlugin(factory),
+	_optionsAction(*this)
 {
 	setSerializationName("SimianViewerPairExpComp");
-
-}
-
-SimianViewerPairExpCompPlugin::~SimianViewerPairExpCompPlugin()
-{
 }
 
 void SimianViewerPairExpCompPlugin::init()
 {
+	connect(&_viewer, &SimianViewerPairExpCompWidget::widgetInitialized, &_optionsAction, &SimianViewerPairExpCompOptionsAction::initLoader);
+	connect(&_viewer, &SimianViewerPairExpCompWidget::passSelectionSpecies1ToQt, this, &SimianViewerPairExpCompPlugin::publishSelectionSpecies1);
+	connect(&_viewer, &SimianViewerPairExpCompWidget::passSelectionSpecies2ToQt, this, &SimianViewerPairExpCompPlugin::publishSelectionSpecies2);
+	connect(&_viewer, &SimianViewerPairExpCompWidget::crossspeciesclusterSelection, this, &SimianViewerPairExpCompPlugin::clusterSelection);
 
-	connect(&_SimianViewerPairExpComp_viewer, &SimianViewerPairExpCompWidget::widgetInitialized, &_SimianViewerPairExpCompOptionsAction, &SimianViewerPairExpCompOptionsAction::initLoader);
-	_SimianViewerPairExpComp_viewer.setPage(":SimianViewerPairExpComp/SimianViewerPairExpComp_viewer/SimianViewerPairExpComp_viewer.html", "qrc:/SimianViewerPairExpComp/SimianViewerPairExpComp_viewer/");
-	_SimianViewerPairExpComp_viewer.setContentsMargins(0, 0, 0, 0);
-	_SimianViewerPairExpComp_viewer.layout()->setContentsMargins(0, 0, 0, 0);
-	//_SimianViewerPairExpCompOptionsAction = new SimianViewerPairExpCompOptionsAction(*this, _core);
-	connect(&_SimianViewerPairExpComp_viewer, &SimianViewerPairExpCompWidget::passSelectionSpecies1ToQt, this, &SimianViewerPairExpCompPlugin::publishSelectionSpecies1);
+	_viewer.setPage(":SimianViewerPairExpComp/SimianViewerPairExpComp_viewer/SimianViewerPairExpComp_viewer.html", "qrc:/SimianViewerPairExpComp/SimianViewerPairExpComp_viewer/");
+	_viewer.setContentsMargins(0, 0, 0, 0);
+	_viewer.layout()->setContentsMargins(0, 0, 0, 0);
 
-	connect(&_SimianViewerPairExpComp_viewer, &SimianViewerPairExpCompWidget::passSelectionSpecies2ToQt, this, &SimianViewerPairExpCompPlugin::publishSelectionSpecies2);
+	// Retain the options shortcut as a child of the view widget.
+	[[maybe_unused]] auto optionsShortcut = _optionsAction.getdeStatsDataset1SelectionAction().createCollapsedWidget(&getWidget());
 
-	connect(&_SimianViewerPairExpComp_viewer, &SimianViewerPairExpCompWidget::crossspeciesclusterSelection, this, &SimianViewerPairExpCompPlugin::clusterSelection);
-
-	_eventListener.addSupportedEventType(static_cast<std::uint32_t>(EventType::DatasetDataSelectionChanged));
-	_eventListener.registerDataEventByType(ClusterType, std::bind(&SimianViewerPairExpCompPlugin::onDataEvent, this, std::placeholders::_1));
-
+	// Keep the toolbar container in the layout to preserve the established view geometry.
 	auto topToolbarWidget = new QWidget();
-	auto topToolbarLayout = new QHBoxLayout();
+	auto topToolbarLayout = new QHBoxLayout(topToolbarWidget);
 	topToolbarLayout->setContentsMargins(0, 0, 0, 0);
 	topToolbarLayout->setSpacing(0);
-
-	auto ClusterDataset1SelectionWidget = _SimianViewerPairExpCompOptionsAction.getdeStatsDataset1SelectionAction().createCollapsedWidget(&getWidget());
-	//ClusterDataset1SelectionWidget->setMaximumWidth(280);
-	//topToolbarLayout->addWidget(ClusterDataset1SelectionWidget);
-
-
-	//auto ClusterDataset2SelectionWidget = _SimianViewerPairExpCompOptionsAction.getdeStatsDataset2SelectionAction().createCollapsedWidget(&getWidget());
-	////ClusterDataset2SelectionWidget->setMaximumWidth(280);
-	//topToolbarLayout->addWidget(ClusterDataset2SelectionWidget);
-
-	//topToolbarLayout->addWidget(_SimianViewerPairExpCompOptionsAction.getScreenshotAction().createWidget(&getWidget()));
-	//topToolbarLayout->addWidget(_SimianViewerPairExpCompOptionsAction.getHelpAction().createWidget(&getWidget()));
-
 	topToolbarLayout->addStretch(0);
 	topToolbarWidget->setAutoFillBackground(true);
-	topToolbarWidget->setLayout(topToolbarLayout);
+
 	auto layout = new QVBoxLayout();
 	layout->setContentsMargins(0, 0, 0, 0);
 	layout->setSpacing(0);
 	layout->addWidget(topToolbarWidget);
-	layout->addWidget(&_SimianViewerPairExpComp_viewer, 1);
+	layout->addWidget(&_viewer, 1);
 	getWidget().setLayout(layout);
 
-	_SimianViewerPairExpCompOptionsAction.initLoader();
-}
-
-void SimianViewerPairExpCompPlugin::onDataEvent(mv::DatasetEvent* dataEvent)
-{
-	if (dataEvent->getType() == mv::EventType::DatasetDataSelectionChanged)
-	{
-
-
-	}
+	_optionsAction.initLoader();
 }
 
 void SimianViewerPairExpCompPlugin::publishSelectionSpecies1(std::string clusterName)
 {
-
-	//qDebug() << QString::fromStdString(selectedIDs);
-	//_SimianViewerPairExpCompOptionsAction.getCrossSpecies1HeatMapCellAction().setCurrentText("");
-	//_SimianViewerPairExpCompOptionsAction.getCrossSpecies1HeatMapCellAction().setCurrentText(QString::fromStdString(clusterName));
-	auto dataset = _SimianViewerPairExpCompOptionsAction.getdeStatsDataset1SelectAction().getCurrentDataset();
-	const auto candidateDataset = mv::data().getDataset<Clusters>(dataset.getDatasetId());
+	const auto selectedDataset = _optionsAction.getdeStatsDataset1SelectAction().getCurrentDataset();
+	const auto clusterDataset = mv::data().getDataset<Clusters>(selectedDataset.getDatasetId());
 	std::vector<std::uint32_t> selectedIndices;
-	for (const auto& cluster : candidateDataset->getClusters())
+
+	for (const auto& cluster : clusterDataset->getClusters())
 	{
 		if (cluster.getName() == QString::fromStdString(clusterName))
 		{
 			for (const auto& index : cluster.getIndices())
-			{
 				selectedIndices.push_back(index);
-			}
 		}
-
 	}
 
-	candidateDataset->getParent()->setSelectionIndices(selectedIndices);
-
-
-	events().notifyDatasetDataSelectionChanged(candidateDataset->getParent());
-
+	clusterDataset->getParent()->setSelectionIndices(selectedIndices);
+	events().notifyDatasetDataSelectionChanged(clusterDataset->getParent());
 }
 
 void SimianViewerPairExpCompPlugin::clusterSelection(std::string clusterName)
 {
-	_SimianViewerPairExpCompOptionsAction.getSelectedCrossspeciesclusterFlag() = false;
-	if (clusterName == "")
-	{
-		QString::fromStdString(clusterName);
-		_SimianViewerPairExpCompOptionsAction.getSelectedCrossspeciescluster().setString("");
-	}
-	else
-	{
-		//qDebug() << QString::fromStdString(clusterName);
-		_SimianViewerPairExpCompOptionsAction.getSelectedCrossspeciescluster().setString(QString::fromStdString(clusterName));
-	}
-
-
+	_optionsAction.getSelectedCrossspeciesclusterFlag() = false;
+	_optionsAction.getSelectedCrossspeciescluster().setString(QString::fromStdString(clusterName));
 }
-
 
 void SimianViewerPairExpCompPlugin::publishSelectionSpecies2(std::string clusterName)
 {
-
-	//qDebug() << QString::fromStdString(selectedIDs);
-	//_SimianViewerPairExpCompOptionsAction.getCrossSpecies2HeatMapCellAction().setCurrentText("");
-	//_SimianViewerPairExpCompOptionsAction.getCrossSpecies2HeatMapCellAction().setCurrentText(QString::fromStdString(clusterName));
-	auto dataset = _SimianViewerPairExpCompOptionsAction.getdeStatsDataset2SelectAction().getCurrentDataset();
-	const auto candidateDataset = mv::data().getDataset<Clusters>(dataset.getDatasetId());
+	const auto selectedDataset = _optionsAction.getdeStatsDataset2SelectAction().getCurrentDataset();
+	const auto clusterDataset = mv::data().getDataset<Clusters>(selectedDataset.getDatasetId());
 	std::vector<std::uint32_t> selectedIndices;
-	for (const auto& cluster : candidateDataset->getClusters())
+
+	for (const auto& cluster : clusterDataset->getClusters())
 	{
 		if (cluster.getName() == QString::fromStdString(clusterName))
 		{
 			for (const auto& index : cluster.getIndices())
-			{
 				selectedIndices.push_back(index);
-			}
 		}
-
 	}
 
-	candidateDataset->getParent()->setSelectionIndices(selectedIndices);
-
-
-	events().notifyDatasetDataSelectionChanged(candidateDataset->getParent());
-
+	clusterDataset->getParent()->setSelectionIndices(selectedIndices);
+	events().notifyDatasetDataSelectionChanged(clusterDataset->getParent());
 }
 
 void SimianViewerPairExpCompPlugin::fromVariantMap(const QVariantMap& variantMap)
 {
-	ViewPlugin::fromVariantMap(variantMap);
-
-	_SimianViewerPairExpCompOptionsAction.fromParentVariantMap(variantMap);
+	plugin::ViewPlugin::fromVariantMap(variantMap);
+	_optionsAction.fromParentVariantMap(variantMap);
 }
 
 QVariantMap SimianViewerPairExpCompPlugin::toVariantMap() const
 {
-	QVariantMap variantMap = ViewPlugin::toVariantMap();
-
-	_SimianViewerPairExpCompOptionsAction.insertIntoVariantMap(variantMap);
-
+	auto variantMap = plugin::ViewPlugin::toVariantMap();
+	_optionsAction.insertIntoVariantMap(variantMap);
 	return variantMap;
 }
-//const auto showHelpbox = []() -> void
-//{
-//	qDebug() << "Population pyramid viewer plugin help requested...";
-//	QMessageBox msgBox;
-//	msgBox.setTextFormat(Qt::RichText); // this does the magic trick and allows you to click the link
-//	msgBox.setText("<div>Population pyramid viewer</div>");
-//	//msgBox.setIcon(yourIcon);
-//	msgBox.exec();
-//};
-
-//SimianViewerPairExpCompPluginFactory::SimianViewerPairExpCompPluginFactory() :
-//	ViewPluginFactory()
-//{
-//	connect(&getTriggerHelpAction(), &TriggerAction::triggered, this, [this]() -> void {
-//		// Do your stuff here
-//
-//		showHelpbox();
-//
-//		});
-//}
-
-// =============================================================================
-// Factory
-// =============================================================================
-
 
 SimianViewerPairExpCompPluginFactory::SimianViewerPairExpCompPluginFactory()
 {
 	setIconByName("chart-bar");
 }
 
-ViewPlugin* SimianViewerPairExpCompPluginFactory::produce()
+plugin::ViewPlugin* SimianViewerPairExpCompPluginFactory::produce()
 {
 	return new SimianViewerPairExpCompPlugin(this);
 }
 
-mv::DataTypes SimianViewerPairExpCompPluginFactory::supportedDataTypes() const
+DataTypes SimianViewerPairExpCompPluginFactory::supportedDataTypes() const
 {
-	DataTypes supportedTypes;
-	return supportedTypes;
+	return {};
 }
 
-
-mv::gui::PluginTriggerActions SimianViewerPairExpCompPluginFactory::getPluginTriggerActions(const mv::Datasets& datasets) const
+gui::PluginTriggerActions SimianViewerPairExpCompPluginFactory::getPluginTriggerActions(const Datasets& datasets) const
 {
-	PluginTriggerActions pluginTriggerActions;
+	gui::PluginTriggerActions pluginTriggerActions;
 
 	const auto getInstance = [this]() -> SimianViewerPairExpCompPlugin* {
 		return dynamic_cast<SimianViewerPairExpCompPlugin*>(plugins().requestPlugin(getKind()));
 	};
 
-	const auto numberOfDatasets = datasets.count();
+	if (PluginFactory::areAllDatasetsOfTheSameType(datasets, PointType) && datasets.count() >= 1 && datasets.first()->getDataType() == PointType)
+	{
+		auto pluginTriggerAction = new gui::PluginTriggerAction(const_cast<SimianViewerPairExpCompPluginFactory*>(this), this, "SimianViewerPairExpComp viewer", "Load dataset in SimianViewerPairExpComp viewer", util::StyledIcon("chart-bar"), [getInstance, datasets](gui::PluginTriggerAction&) {
+			for (auto dataset : datasets)
+				getInstance()->loadData(Datasets({ dataset }));
+		});
 
-	if (PluginFactory::areAllDatasetsOfTheSameType(datasets, PointType)) {
-		if (numberOfDatasets >= 1) {
-			if (datasets.first()->getDataType() == PointType) {
-				auto pluginTriggerAction = new PluginTriggerAction(const_cast<SimianViewerPairExpCompPluginFactory*>(this), this, "SimianViewerPairExpComp viewer", "Load dataset in SimianViewerPairExpComp viewer", StyledIcon("chart-bar"), [this, getInstance, datasets](PluginTriggerAction& pluginTriggerAction) -> void {
-					for (auto dataset : datasets)
-						getInstance()->loadData(Datasets({ dataset }));
-					});
-
-				pluginTriggerActions << pluginTriggerAction;
-			}
-		}
+		pluginTriggerActions << pluginTriggerAction;
 	}
 
 	return pluginTriggerActions;
 }
-
-
-//bool SimianViewerPairExpCompPluginFactory::hasHelp()
-//{
-//	return true;
-//}
