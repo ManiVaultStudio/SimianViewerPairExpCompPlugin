@@ -1,5 +1,6 @@
 #include "SimianViewerPairExpCompOptionsAction.h"
 #include "SimianViewerPairExpCompPlugin.h"
+#include "QtTooltipKit.h"
 
 #include <ClusterData/ClusterData.h>
 #include <PointData/PointData.h>
@@ -39,6 +40,23 @@ SimianViewerPairExpCompOptionsAction::SimianViewerPairExpCompOptionsAction(Simia
 	_species2Name.setSerializationName("Species2Name");
 	_selectedCrossspeciescluster.setSerializationName("Selected CrossSpecies Cluster");
 	_selectionColorAction.setSerializationName("SelectionColor");
+	_dataset1Action.setIconByName("database");
+	qttooltipkit::set(_dataset1Action, tr("First species statistics"),
+		tr("Select the differential-expression dataset for the species shown on the X axis."));
+	_dataset2Action.setIconByName("database");
+	qttooltipkit::set(_dataset2Action, tr("Second species statistics"),
+		tr("Select the differential-expression dataset for the species shown on the Y axis."));
+	qttooltipkit::set(_geneNameAction, tr("Gene"),
+		tr("Choose the gene whose differential-expression values are displayed."));
+	qttooltipkit::set(_species1Name, tr("First species label"),
+		tr("Set the label used for the first species in the comparison chart."));
+	qttooltipkit::set(_species2Name, tr("Second species label"),
+		tr("Set the label used for the second species in the comparison chart."));
+	_selectionColorAction.setIconByName("palette");
+	qttooltipkit::set(_selectionColorAction, tr("Selection color"),
+		tr("Choose the color used to highlight the selected cross-species cluster."));
+	qttooltipkit::set(_selectedCrossspeciescluster, tr("Selected cross-species cluster"),
+		tr("The cluster currently highlighted in the comparison chart."));
 
 	const auto isDifferentialExpressionDataset = [](mv::Dataset<DatasetImpl> dataset) {
 		return dataset->getDataType() == PointType && dataset->getGuiName().toStdString().find("DE_Statistics") != std::string::npos;
