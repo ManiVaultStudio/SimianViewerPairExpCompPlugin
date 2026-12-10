@@ -40,6 +40,7 @@ set(SOURCES
     src/SimianViewerPairExpCompPlugin.json
     src/SimianViewerPairExpCompOptionsAction.cpp
     src/SimianViewerPairExpCompOptionsAction.h
+	src/StreamedPointData.h
     src/SimianViewerPairExpCompWidget.h
     src/SimianViewerPairExpCompWidget.cpp
 )

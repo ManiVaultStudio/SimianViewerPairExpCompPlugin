@@ -1,4 +1,5 @@
 #include "SimianViewerPairExpCompOptionsAction.h"
+#include "StreamedPointData.h"
 #include "SimianViewerPairExpCompPlugin.h"
 #include "QtTooltipKit.h"
 
@@ -168,13 +169,13 @@ void SimianViewerPairExpCompOptionsAction::updateData()
 	auto it1 = std::find(geneNames1.begin(), geneNames1.end(), _geneNameAction.getString());
 	if (it1 == geneNames1.end())
 	{
-		deStatsDataset1->extractDataForDimension(geneColumn1, 0);
+		plugin_point_streaming::copyColumn(deStatsDataset1, geneColumn1, 0);
 		std::fill(geneColumn1.begin(), geneColumn1.end(), 0.0);
 	}
 	else
 	{
 		auto index = std::distance(geneNames1.begin(), it1);
-		deStatsDataset1->extractDataForDimension(geneColumn1, index);
+		plugin_point_streaming::copyColumn(deStatsDataset1, geneColumn1, index);
 	}
 	auto clusterList1 = clusterDataset1->getClusters();
 
@@ -185,13 +186,13 @@ void SimianViewerPairExpCompOptionsAction::updateData()
 	auto it2 = std::find(geneNames2.begin(), geneNames2.end(), _geneNameAction.getString());
 	if (it2 == geneNames2.end())
 	{
-		deStatsDataset2->extractDataForDimension(geneColumn2, 0);
+		plugin_point_streaming::copyColumn(deStatsDataset2, geneColumn2, 0);
 		std::fill(geneColumn2.begin(), geneColumn2.end(), 0.0);
 	}
 	else
 	{
 		auto index = std::distance(geneNames2.begin(), it2);
-		deStatsDataset2->extractDataForDimension(geneColumn2, index);
+		plugin_point_streaming::copyColumn(deStatsDataset2, geneColumn2, index);
 	}
 
 	auto clusterList2 = clusterDataset2->getClusters();
